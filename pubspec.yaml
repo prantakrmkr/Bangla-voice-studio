@@ -1,0 +1,30 @@
+name: bangla_voice_studio
+description: "আনলিমিটেড বাংলা ভয়েসওভার (Gemini) ও ভয়েস ক্লোনিং (ElevenLabs) অ্যাপ"
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Gemini TTS API কলের জন্য
+  http: ^1.2.0
+  # API key ও হিস্টোরি সেভ করার জন্য
+  shared_preferences: ^2.2.0
+  # অডিও প্লে করার জন্য
+  audioplayers: ^6.1.0
+  # মাইক্রোফোন রেকর্ড করার জন্য (ক্লোনিং স্যাম্পল)
+  record: ^7.2.0
+  # ডিভাইস থেকে অডিও ফাইল সিলেক্ট করার জন্য
+  file_picker: ^8.1.2
+  # মাইক পারমিশনের জন্য
+  permission_handler: ^11.3.0
+  # অডিও ফাইল সেভ করার জন্য
+  path_provider: ^2.1.0
+  # অডিও শেয়ার করার জন্য
+  share_plus: ^10.0.0
+
+flutter:
+  uses-material-design: true
