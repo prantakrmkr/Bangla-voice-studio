@@ -1,0 +1,84 @@
+name: Build APK
+
+# Push করলেই APK বিল্ড হয় এবং Releases পেজে অটোমেটিক যোগ হয়।
+# ফলাফল: Actions ট্যাব → এই রান → Artifacts, অথবা Releases → Assets
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+# একই সময়ে একাধিক রান চললে আগেরটা বাতিল — শুধু সর্বশেষ push-এর বিল্ড থাকবে
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: কোড ডাউনলোড
+        uses: actions/checkout@v4
+
+      - name: Java 17 (Android বিল্ডের জন্য)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Flutter সেটআপ
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Android প্ল্যাটফর্ম প্রস্তুতি (পারমিশন + minSdk + অ্যাপ নাম)
+        run: python3 scripts/prepare_android.py
+
+      - name: ডিপেন্ডেন্সি ইনস্টল
+        run: flutter pub get
+
+      - name: রিলিজ APK বিল্ড
+        run: flutter build apk --release
+
+      - name: APK কপি
+        run: cp build/app/outputs/flutter-apk/app-release.apk bangla-voice-studio.apk
+
+      - name: APK আর্টিফ্যাক্ট হিসেবে আপলোড
+        uses: actions/upload-artifact@v4
+        with:
+          name: bangla-voice-studio-apk
+          path: bangla-voice-studio.apk
+
+      - name: রিলিজ তৈরি ও APK যোগ (Releases পেজে)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          # পুরনো release ও tag মুছে ফেলুন (না থাকলে সমস্যা নেই)
+          gh release delete v1.0.0 --yes --cleanup-tag || true
+          sleep 10
+
+          APK=bangla-voice-studio.apk
+          NOTES="নিচের **Assets** থেকে \`bangla-voice-studio.apk\` ডাউনলোড করে যেকোনো Android ফোনে ইনস্টল করুন (ইনস্টলের সময় ফোনে 'Unknown sources' চালু করতে হতে পারে)। ব্যবহার গাইড: README.md"
+
+          # নতুন release তৈরির চেষ্টা — tag সদ্য-মুছে ফেলা হলে GitHub কখনো কখনো
+          # "tag already exists" দেয়; তাই ৩ বার রিট্রাই
+          for i in 1 2 3; do
+            if gh release create v1.0.0 "$APK" \
+              --title "Bangla Voice Studio — APK (v1.0.0)" \
+              --latest \
+              --notes "$NOTES"; then
+              echo "✓ Release v1.0.0 তৈরি হয়েছে (চেষ্টা $i)"
+              exit 0
+            fi
+            echo "চেষ্টা $i ব্যর্থ — আবার চেষ্টা করা হচ্ছে…"
+            sleep 10
+          done
+
+          # create কোনোভাবে ব্যর্থ হলে: বিদ্যমান release-এ asset আপলোড (clobber)
+          echo "release create ব্যর্থ — বিদ্যমান v1.0.0 release-এ asset আপলোড করা হচ্ছে…"
+          gh release upload v1.0.0 "$APK" --clobber
+          gh release edit v1.0.0 --latest --title "Bangla Voice Studio — APK (v1.0.0)"
+          echo "✓ APK আপলোড সম্পন্ন"
